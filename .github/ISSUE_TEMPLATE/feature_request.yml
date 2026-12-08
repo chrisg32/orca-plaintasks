@@ -1,0 +1,29 @@
+name: Feature request
+description: Something PlainTasks does that this plugin does not, or an idea of your own.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This plugin aims to behave like the Sublime Text [PlainTasks](https://github.com/aziz/PlainTasks) package. Please check the README's **Known limitations** first: some features (file links, org-mode archive) need things Orca does not offer plugins yet.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Is this a PlainTasks feature?
+      options:
+        - "Yes: PlainTasks in Sublime Text does this"
+        - "No: a new idea for this plugin"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you would like
+      description: What it should do, and the shortcut or setting if PlainTasks has one.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters to you
+      description: Optional. How you would use it.

@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in the PlainTasks editor does not work, looks wrong, or changed your file unexpectedly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! If the problem is in Orca itself (tabs, panes, the + menu, Settings), it may belong in [Orca's issues](https://github.com/stablyai/orca/issues) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: A sample .todo that shows it
+      description: The few lines that go wrong. They are shown as plain text, so bullets and spacing are kept.
+      render: text
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot or recording
+      description: Optional. Drag an image or a short video here.
+  - type: input
+    id: orca
+    attributes:
+      label: Orca version
+      description: "From Settings → General → Orca Updates, or `orca --version`."
+      placeholder: "1.4.299"
+    validations:
+      required: true
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin version
+      description: From Settings → Plugins → PlainTasks for Orca.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Windows, Linux]
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings you changed
+      description: Optional. Any PlainTasks for Orca settings that are not at their defaults (colour scheme, bullets, date format, TaskPaper mode...).
