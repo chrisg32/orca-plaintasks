@@ -1,7 +1,8 @@
 # PlainTasks for Orca
 
 An [Orca](https://orca.dev) editor for plain-text todo lists, made as a drop-in replacement for
-the Sublime Text package [PlainTasks](https://github.com/aziz/PlainTasks). It opens `.todo`,
+the Sublime Text package [PlainTasks](https://github.com/aziz/PlainTasks). It is an unofficial
+port, not made or endorsed by the PlainTasks authors. It opens `.todo`,
 `.todolist`, `.tasks` and `.taskpaper` files and files named `TODO`. They look like PlainTasks'
 default yellow theme, and the PlainTasks shortcuts work on them.
 

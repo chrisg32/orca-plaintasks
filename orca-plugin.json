@@ -2,9 +2,9 @@
   "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
   "manifestVersion": 2,
   "id": "plaintasks",
-  "name": "PlainTasks",
+  "name": "PlainTasks for Orca",
   "version": "0.1.0",
-  "description": "Todo lists the PlainTasks way: projects, ☐ ✔ ✘ tasks, @tags and an archive, drawn in PlainTasks' yellow notebook theme, with its shortcuts.",
+  "description": "An unofficial port of the Sublime Text PlainTasks package: projects, ☐ ✔ ✘ tasks, @tags and an archive, in PlainTasks' yellow theme, with its shortcuts.",
   "author": {
     "name": "Chris Gonzales",
     "url": "https://github.com/chrisg32"
@@ -22,8 +22,15 @@
       {
         "id": "plaintasks",
         "title": "PlainTasks",
-        "extensions": [".todo", ".todolist", ".tasks", ".taskpaper"],
-        "filenames": ["TODO"],
+        "extensions": [
+          ".todo",
+          ".todolist",
+          ".tasks",
+          ".taskpaper"
+        ],
+        "filenames": [
+          "TODO"
+        ],
         "entry": "editor/main.ts",
         "priority": "default",
         "contentKind": "text",
