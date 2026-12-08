@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "plaintasks",
   "name": "PlainTasks for Orca",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "An unofficial port of the Sublime Text PlainTasks package: projects, ☐ ✔ ✘ tasks, @tags and an archive, in PlainTasks' yellow theme, with its shortcuts.",
   "author": {
     "name": "Chris Gonzales",
@@ -13,6 +13,32 @@
   "homepage": "https://github.com/chrisg32/orca-plaintasks",
   "license": "MIT",
   "icon": "icon.png",
+  "cover": {
+    "path": "docs/cover.png",
+    "alt": "A todo list in PlainTasks' yellow theme: projects, pending, done and cancelled tasks, priority tags, notes and the stats bar"
+  },
+  "screenshots": [
+    {
+      "path": "docs/screenshots/tutorial.png",
+      "alt": "The PlainTasks tutorial open in the PlainTasks editor in Orca",
+      "caption": "The PlainTasks tutorial, drawn as in Sublime Text"
+    },
+    {
+      "path": "docs/screenshots/showcase-before.png",
+      "alt": "A todo list with pending, done and cancelled tasks, priority chips and an archive",
+      "caption": "Projects, tasks, notes, tags and the stats bar"
+    },
+    {
+      "path": "docs/screenshots/showcase-after.png",
+      "alt": "The same list after marking two tasks done and archiving them, with @lasted and @project tags",
+      "caption": "After ⌘D on two tasks and ⌘⇧A: archived with @project and @lasted"
+    },
+    {
+      "path": "docs/screenshots/colour-schemes.png",
+      "alt": "The same todo list in eight colour schemes",
+      "caption": "All eight PlainTasks colour schemes, in Settings"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.248"
   },

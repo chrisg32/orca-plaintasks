@@ -1,7 +1,7 @@
 {
   "name": "orca-plaintasks",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "PlainTasks todo-list editor for Orca (dev tooling only; the plugin itself needs no build step).",
   "license": "MIT",
   "type": "module",
