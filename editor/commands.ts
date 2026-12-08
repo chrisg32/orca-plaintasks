@@ -157,6 +157,33 @@ export function newTask(lines: string[], sels: Sel[]): Result {
   return { lines: result, selection: dedupe(selection) }
 }
 
+const isTask = (kind: LineKind) => kind === 'pending' || kind === 'completed' || kind === 'cancelled'
+const BULLET = /^(\s*)(\[[\sx-]\]|\S)([ \t]?)(.*)$/u
+
+/**
+ * Cmd+Enter. Diverges from upstream on purpose: on a task line it turns the task back into a
+ * plain line (bullet removed, indent, text and tags kept), so Cmd+Enter toggles a line between
+ * task and text. When no selected line is a task it is upstream's new task (Cmd+I always is).
+ */
+export function toggleTask(lines: string[], sels: Sel[]): Result {
+  const tasks = selectedLines(sels).filter((i) => isTask(kindOf(lines[i])))
+  if (tasks.length === 0) return newTask(lines, sels)
+  const out = [...lines]
+  const cut = new Map<number, { at: number; len: number }>()
+  for (const i of tasks) {
+    const m = BULLET.exec(lines[i])
+    if (!m) continue
+    out[i] = m[1] + m[4]
+    cut.set(i, { at: m[1].length, len: m[2].length + m[3].length })
+  }
+  const move = (p: Pos): Pos => {
+    const c = cut.get(p.line)
+    if (!c || p.ch <= c.at) return p
+    return { line: p.line, ch: p.ch <= c.at + c.len ? c.at : p.ch - c.len }
+  }
+  return { lines: out, selection: sels.map((s) => ({ anchor: move(s.anchor), head: move(s.head) })) }
+}
+
 /** Cmd+Shift+Enter: a new task with ` @created(date)`, the cursor left before the tag. */
 export function newTaskWithDate(lines: string[], sels: Sel[], now: Date): Result {
   const r = newTask(lines, sels)

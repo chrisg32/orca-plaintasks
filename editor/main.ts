@@ -265,7 +265,8 @@ async function openUrl(view: EditorView): Promise<void> {
 const isMac = /Mac|iP(hone|ad|od)/.test(navigator.platform)
 
 const plainTasksKeys: KeyBinding[] = [
-  { key: 'Mod-Enter', run: run(cmd.newTask) },
+  // Cmd+Enter toggles task/text (a deliberate change from upstream); Cmd+I is upstream's new task.
+  { key: 'Mod-Enter', run: run(cmd.toggleTask) },
   { key: 'Mod-i', run: run(cmd.newTask) },
   { key: 'Mod-Shift-Enter', run: run(cmd.newTaskWithDate) },
   { key: 'Mod-d', run: run(cmd.toggleDone) },

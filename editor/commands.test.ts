@@ -50,6 +50,33 @@ test('new task with @created leaves the cursor before the tag', () => {
   assert.deepEqual(r.selection, [at(1, 3)])
 })
 
+test('Cmd+Enter toggles: a task line goes back to plain text, keeping indent, text and tags', () => {
+  const made = cmd.toggleTask(L('  buy milk'), [at(0, 5)])
+  assert.equal(J(made), '  ☐ buy milk')
+  const back = cmd.toggleTask(made.lines, [at(0, 6)])
+  assert.equal(J(back), '  buy milk')
+  assert.deepEqual(back.selection, [at(0, 4)])
+  assert.equal(J(cmd.toggleTask(L(' ✔ done @done (26-12-08 10:00)'), [at(0)])), ' done @done (26-12-08 10:00)')
+  assert.equal(J(cmd.toggleTask(L(' [ ] box'), [at(0)])), ' box')
+  assert.equal(J(cmd.toggleTask(L(' - dash'), [at(0)])), ' dash')
+  // A fresh empty task goes back to an indented empty line.
+  assert.equal(J(cmd.toggleTask(L('   ☐ '), [at(0, 5)])), '   ')
+})
+
+test('Cmd+Enter: cursor in the indent or on the bullet', () => {
+  assert.deepEqual(cmd.toggleTask(L('  ☐ x'), [at(0, 1)]).selection, [at(0, 1)])
+  assert.deepEqual(cmd.toggleTask(L('  ☐ x'), [at(0, 3)]).selection, [at(0, 2)])
+})
+
+test('Cmd+Enter on non-task lines is upstream new task; Cmd+I still adds a task after a task', () => {
+  assert.equal(J(cmd.toggleTask(L('Proj:'), [at(0)])), 'Proj:\n ☐ ')
+  assert.equal(J(cmd.newTask(L(' ☐ a'), [at(0)])), ' ☐ a\n ☐ ')
+})
+
+test('Cmd+Enter with a selection: if any line is a task, only task lines lose their bullet', () => {
+  assert.equal(J(cmd.toggleTask(L(' ☐ a\n note\n ✘ b'), [span(0, 2)])), ' a\n note\n b')
+})
+
 // ---- toggle done --------------------------------------------------------------------------------
 
 test('done: pending gets ✔ and @done (date)', () => {

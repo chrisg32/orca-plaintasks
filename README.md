@@ -30,7 +30,8 @@ default yellow theme, and the PlainTasks shortcuts work on them.
 
 | macOS | Windows / Linux | Does |
 | --- | --- | --- |
-| ⌘ Enter or ⌘ I | Ctrl+Enter or Ctrl+I | New task: after a task, under a project (indented), or turns the current line into a task |
+| ⌘ Enter | Ctrl+Enter | Toggle task: turns the line into a task, or a task line back into plain text (see below) |
+| ⌘ I | Ctrl+I | New task: after a task, under a project (indented), or turns the current line into a task |
 | ⌘ Shift Enter | Ctrl+Shift+Enter | New task with `@created(date)` |
 | ⌘ D | Ctrl+D | Toggle done: adds `@done (date)`, and `@lasted(…)` when the task has `@started` |
 | Ctrl C | Alt+C | Toggle cancelled: adds `@cancelled (date)`, and `@wasted(…)` when the task has `@started` |
@@ -42,6 +43,12 @@ default yellow theme, and the PlainTasks shortcuts work on them.
 | ⌘ Z, ⌘ F, ⌘ S | Ctrl+Z, Ctrl+F, Ctrl+S | Undo, find, and Orca's save |
 
 Dates use PlainTasks' default format, `(yy-mm-dd HH:MM)`.
+
+**One deliberate difference:** in PlainTasks, ⌘ Enter on a task line adds a new task after it. Here
+⌘ Enter on a task line turns it back into plain text (the bullet goes; indent, text and tags
+stay), so ⌘ Enter toggles a line between task and text. On any other line it behaves as in
+PlainTasks. ⌘ I keeps PlainTasks' behaviour everywhere, so it is the key for "add a task after this
+one".
 
 ## Install
 
