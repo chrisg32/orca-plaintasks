@@ -72,7 +72,8 @@ body .cm-editor .cm-searchMatch-selected { background: #FF7F0066; }
 
 .pt-note { color: #858266; }
 
-.pt-archive, .pt-separator { color: #00000044; }
+/* meta.punctuation.(archive|separator).todo also get the theme's "meta" rule: italic */
+.pt-archive, .pt-separator { color: #00000044; font-style: italic; }
 
 .pt-italic { font-style: italic; }
 .pt-italic-mark { color: #ded9a6; }

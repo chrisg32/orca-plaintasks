@@ -148,6 +148,48 @@ test('formatDelta matches Python timedelta printing', () => {
   assert.equal(cmd.formatDelta(3 * 86400e3), '3 days')
 })
 
+test('done: @lasted counts wall-clock time across a daylight-saving change (review finding)', () => {
+  const tz = process.env.TZ
+  process.env.TZ = 'America/New_York' // clocks went forward on 26-03-08
+  try {
+    const done = (line: string, now: Date) => J(cmd.toggleDone(L(line), [at(0)], now))
+    assert.equal(
+      done(' ☐ t @started(26-03-07 12:00)', new Date(2026, 2, 8, 12, 0)),
+      ' ✔ t @started(26-03-07 12:00) @done (26-03-08 12:00) @lasted(1 day)'
+    )
+    assert.equal(
+      done(' ☐ t @started(26-03-08 01:30)', new Date(2026, 2, 8, 3, 30)),
+      ' ✔ t @started(26-03-08 01:30) @done (26-03-08 03:30) @lasted(2:00)'
+    )
+  } finally {
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  }
+})
+
+test('done/cancel on a project adds @total of the times below it (review finding)', () => {
+  const lines = L('Proj:\n  ☐ a @lasted(1:00)\n  ✔ b @done (26-12-08 10:00) @lasted(1 day, 0:30)\n  ✘ c @wasted(0:15)\nOther:\n  ✔ d @lasted(9:00)')
+  assert.equal(
+    cmd.toggleDone(lines, [at(0)], NOW).lines[0],
+    '✔ Proj: @done (26-12-08 14:05) @total(1 day, 1:45)'
+  )
+  assert.equal(cmd.toggleCancelled(L('Proj:\n ☐ a'), [at(0)], NOW).lines[0], '✘ Proj: @cancelled (26-12-08 14:05)')
+  // A task marked done in the same command counts: lines are handled bottom up, as upstream.
+  assert.equal(
+    J(cmd.toggleDone(L('P:\n ☐ a @started(26-12-08 13:05)'), [span(0, 1)], NOW)),
+    '✔ P: @done (26-12-08 14:05) @total(1:00)\n ✔ a @started(26-12-08 13:05) @done (26-12-08 14:05) @lasted(1:00)'
+  )
+})
+
+test('done on a project keeps its trailing spaces, as upstream (review finding)', () => {
+  assert.equal(J(cmd.toggleDone(L('Proj:  '), [at(0)], NOW)), '✔ Proj:   @done (26-12-08 14:05)  ')
+})
+
+test('commands do not choke on U+2028 inside a task', () => {
+  assert.equal(J(cmd.toggleDone(L(' ☐ a\u2028b'), [at(0)], NOW)), ' ✔ a\u2028b @done (26-12-08 14:05)')
+  assert.equal(J(cmd.toggleCancelled(L(' ☐ a\u2028b'), [at(0)], NOW)), ' ✘ a\u2028b @cancelled (26-12-08 14:05)')
+})
+
 // ---- toggle cancelled ---------------------------------------------------------------------------
 
 test('cancel: pending gets ✘, @cancelled and @wasted; toggling again restores it', () => {

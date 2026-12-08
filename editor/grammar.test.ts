@@ -110,3 +110,10 @@ test('separators and the archive line', () => {
   assert.equal(parseLine('').kind, 'plain')
   assert.equal(parseLine('   ').kind, 'plain')
 })
+
+test('U+2028 and U+2029 are ordinary characters, as in Oniguruma (review finding)', () => {
+  assert.equal(parseLine(' ☐ call Bob\u2028re: invoice').kind, 'pending')
+  assert.equal(parseLine('Notes:\u2028more').kind, 'note')
+  assert.equal(parseLine('[ ]\u2028x').kind, 'pending')
+  assert.equal(parseLine(' ✔ done\u2029 @done (26-01-01 10:00)').kind, 'completed')
+})

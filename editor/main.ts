@@ -36,7 +36,7 @@ import {
 } from '../vendor/codemirror.js'
 import * as cmd from './commands.ts'
 import { parseLine } from './grammar.ts'
-import { start } from './sync.ts'
+import { LINE_BREAK, dominantEol, start } from './sync.ts'
 import { CSS } from './theme.ts'
 
 // ---- page ---------------------------------------------------------------------------------------
@@ -329,11 +329,18 @@ async function followTypography() {
 
 const remote = Transaction.remote
 
+/**
+ * CodeMirror splits lines on CRLF, LF and lone CR alike; the file is written back with its most
+ * common line break, so a CRLF file stays CRLF. (A file that mixes them is normalised to the most
+ * common one on the first edit.)
+ */
+let eol: string = '\n'
+const serialize = (state: EditorState) => state.doc.toJSON().join(eol)
+
 function stateConfig(text: string, readOnly: boolean): EditorStateConfig {
   return {
     doc: text,
     extensions: [
-      text.includes('\r\n') ? EditorState.lineSeparator.of('\r\n') : [],
       EditorState.readOnly.of(readOnly),
       EditorState.tabSize.of(2),
       indentUnit.of('  '),
@@ -355,7 +362,7 @@ function stateConfig(text: string, readOnly: boolean): EditorStateConfig {
       EditorView.updateListener.of((u) => {
         if (!u.docChanged) return
         refreshStats(u.state)
-        if (!u.transactions.some((t) => t.annotation(remote))) doc.change(u.state.sliceDoc())
+        if (!u.transactions.some((t) => t.annotation(remote))) doc.change(serialize(u.state))
       })
     ]
   }
@@ -363,6 +370,7 @@ function stateConfig(text: string, readOnly: boolean): EditorStateConfig {
 
 void followTypography()
 const doc = await start()
+eol = dominantEol(doc.value) ?? '\n'
 const view = new EditorView({ state: EditorState.create(stateConfig(doc.value, doc.readOnly)), parent: host })
 refreshStats(view.state)
 view.focus()
@@ -370,15 +378,10 @@ view.focus()
 // The file changed outside (an agent, git, another editor): replace only what differs so the
 // cursor and scroll position stay put.
 doc.onReplace((text) => {
-  if (text === view.state.sliceDoc()) return
-  if (text.includes('\r\n') !== (view.state.lineBreak === '\r\n')) {
-    view.setState(EditorState.create(stateConfig(text, doc.readOnly)))
-    refreshStats(view.state)
-    return
-  }
-  const lines = view.state.lineBreak === '\r\n' ? text.split('\r\n') : text.split(/\r\n?|\n/)
+  if (text === serialize(view.state)) return
+  eol = dominantEol(text) ?? eol
   view.dispatch({
-    changes: lineChange(view.state, lines),
+    changes: lineChange(view.state, text.split(LINE_BREAK)),
     annotations: [remote.of(true), Transaction.addToHistory.of(false)]
   })
 })

@@ -44,8 +44,10 @@ export function parseDate(s: string): Date | null {
   // %y: 69-99 are 1900s, 00-68 are 2000s (POSIX, as Python does).
   const year = y < 69 ? 2000 + y : 1900 + y
   if (mo < 1 || mo > 12 || h > 23 || mi > 59 || d < 1) return null
-  const date = new Date(year, mo - 1, d, h, mi)
-  if (date.getMonth() !== mo - 1) return null
+  // Wall-clock time in UTC: Python subtracts naive datetimes, so a daylight-saving change in
+  // between must not add or remove an hour.
+  const date = new Date(Date.UTC(year, mo - 1, d, h, mi))
+  if (date.getUTCMonth() !== mo - 1) return null
   return date
 }
 
@@ -67,7 +69,7 @@ export function formatDelta(ms: number): string {
 const DATE_CHARS = String.raw`[\d\p{L}\p{M}\p{Nd}\p{Pc},.:\-/ @]`
 /** `[\d\w,\.:\-\/ ]`: the same without `@`. */
 const DATE_CHARS_NO_AT = String.raw`[\d\p{L}\p{M}\p{Nd}\p{Pc},.:\-/ ]`
-const STARTED = new RegExp(String.raw`^\s*[^\x08]*?\s*@started(\(${DATE_CHARS}*\)).*$`, 'u')
+const STARTED = new RegExp(String.raw`^\s*[^\x08]*?\s*@started(\(${DATE_CHARS}*\)).*$`, 'su')
 const TOGGLE = new RegExp(String.raw`@toggle(\(${DATE_CHARS}*\))`, 'gu')
 
 /** ` @lasted(...)` / ` @wasted(...)` from @started and @toggle tags, or '' (PlainTasksCalculateTimeForTask). */
@@ -117,7 +119,7 @@ export function newTask(lines: string[], sels: Sel[]): Result {
   const repl = new Map<number, { lines: string[]; cursorAt: number }>()
   for (const i of selectedLines(sels)) {
     const text = lines[i]
-    const notEmpty = /^(\s*)(\S.*)$/u.exec(text)
+    const notEmpty = /^(\s*)(\S.*)$/su.exec(text)
     const onlySpace = /^(\s+)$/u.exec(text)
     const kind = kindOf(text)
     if (kind === 'pending' || kind === 'completed' || kind === 'cancelled') {
@@ -158,7 +160,7 @@ export function newTask(lines: string[], sels: Sel[]): Result {
 }
 
 const isTask = (kind: LineKind) => kind === 'pending' || kind === 'completed' || kind === 'cancelled'
-const BULLET = /^(\s*)(\[[\sx-]\]|\S)([ \t]?)(.*)$/u
+const BULLET = /^(\s*)(\[[\sx-]\]|\S)([ \t]?)(.*)$/su
 
 /**
  * Cmd+Enter. Diverges from upstream on purpose: on a task line it turns the task back into a
@@ -211,11 +213,11 @@ const dedupe = (sels: Sel[]) => {
 
 // ---- toggle done / cancelled (PlainTasksCompleteCommand, PlainTasksCancelCommand) --------------
 
-const ROM = /^(\s*)(\[\s\]|.)(\s*.*)$/u
+const ROM = /^(\s*)(\[\s\]|.)(\s*.*)$/su
 const RDM =
-  /^(\s*)(\[x\]|.)(\s*[^\x08]*?(?:[^@]|(?<!\s)@|@(?=\s))*?\s*)(?=((?:\s@done|@project|@[wl]asted|$).*)|(?:[ \t](\([^()]*\))\s*([^@]*|(?:@project|@[wl]asted).*))?$)/u
+  /^(\s*)(\[x\]|.)(\s*[^\x08]*?(?:[^@]|(?<!\s)@|@(?=\s))*?\s*)(?=((?:\s@done|@project|@[wl]asted|$).*)|(?:[ \t](\([^()]*\))\s*([^@]*|(?:@project|@[wl]asted).*))?$)/su
 const RCM =
-  /^(\s*)(\[-\]|.)(\s*[^\x08]*?(?:[^@]|(?<!\s)@|@(?=\s))*?\s*)(?=((?:\s@cancelled|@project|@[wl]asted|$).*)|(?:[ \t](\([^()]*\))\s*([^@]*|(?:@project|@[wl]asted).*))?$)/u
+  /^(\s*)(\[-\]|.)(\s*[^\x08]*?(?:[^@]|(?<!\s)@|@(?=\s))*?\s*)(?=((?:\s@cancelled|@project|@[wl]asted|$).*)|(?:[ \t](\([^()]*\))\s*([^@]*|(?:@project|@[wl]asted).*))?$)/su
 
 /** check_parentheses: drop a trailing group that is a date, keep any other. */
 const keepParentheses = (group: string | undefined) =>
@@ -239,10 +241,9 @@ function markLine(text: string, mode: 'done' | 'cancel', date: string): string |
     return base + timeTag(text, date, timeKind) + dbl
   }
   if (kind === 'project') {
+    // As upstream: the tag goes after the line as it is (trailing spaces kept), then the bullet.
     const indent = /^(\s*)/u.exec(text)![1]
-    const body = text.slice(0, text.length - dbl.length)
-    const marked = indent + bullet + ' ' + body.slice(indent.length)
-    return marked + end + timeTag(text, date, timeKind) + dbl
+    return indent + bullet + ' ' + text.slice(indent.length) + end + timeTag(text, date, timeKind) + dbl
   }
   if (mode === 'done' && kind === 'completed') {
     const g = RDM.exec(text)
@@ -266,15 +267,43 @@ function markLine(text: string, mode: 'done' | 'cancel', date: string): string |
   return null
 }
 
+const TIME_TAG =
+  /(?<=\s)@(lasted|wasted|total)\([ \t]*(?:(\d+)[ \t]*days?,?)?[ \t]*((?:(\d+):(\d+):?(\d+)?)|(?:(\d+)\.(\d+)))?[ \t]*\)/gu
+
+/** ` @total(...)`: the @lasted, @wasted and @total times in the block under a project
+ *  (PlainTasksCalculateTotalTimeForProject), or '' when there are none. */
+export function projectTotal(lines: string[], index: number): string {
+  const base = /^\s*/u.exec(lines[index])![0].length
+  let seconds = 0
+  for (let i = index + 1; i < lines.length; i++) {
+    const text = lines[i]
+    if (text.trim() && /^\s*/u.exec(text)![0].length <= base) break
+    for (const t of text.matchAll(TIME_TAG)) {
+      const n = (k: number) => Number(t[k] ?? 0)
+      // upstream: hours = H or decimal hours; minutes = M or (decimal part × 60)
+      const hours = n(4) || n(7)
+      const minutes = n(5) || n(8) * 60
+      seconds += n(2) * 86400 + hours * 3600 + minutes * 60 + n(6)
+    }
+  }
+  if (!seconds) return ''
+  return ` @total(${formatDelta(seconds * 1000).replace(/[, ]+$/, '')})`
+}
+
 function toggle(lines: string[], sels: Sel[], now: Date, mode: 'done' | 'cancel'): Result {
   const out = [...lines]
   const date = formatDate(now)
   let message: string | undefined
-  for (const i of selectedLines(sels)) {
+  // Bottom up, as upstream, so a project's total sees tasks marked in the same command.
+  for (const i of selectedLines(sels).reverse()) {
     const r = markLine(lines[i], mode, date)
     if (r === null) continue
-    if (typeof r === 'string') out[i] = r
-    else message = r.message
+    if (typeof r !== 'string') {
+      message = r.message
+      continue
+    }
+    out[i] = r
+    if (kindOf(lines[i]) === 'project') out[i] += projectTotal(out, i)
   }
   return { lines: out, selection: clampSel(out, sels), message }
 }
@@ -302,8 +331,8 @@ function isPlainNote(text: string): boolean {
   return info.kind === 'note' && !info.spans.some((s) => s.from === 0 && s.cls !== 'note')
 }
 
-const PROJECT_NAME = /^\n*(\s*)(.+):(?=\s|$)\s*(@[^\s]+(\(.*?\))?\s*)*/u
-const SEPARATOR_INDENT = /(^\s*)---.{3,5}---+$/u
+const PROJECT_NAME = /^\n*(\s*)(.+):(?=\s|$)\s*(@[^\s]+(\(.*?\))?\s*)*/su
+const SEPARATOR_INDENT = /(^\s*)---.{3,5}---+$/su
 
 /** "Parent / Sub" for the task at `index`, from the projects and separators above it. */
 export function taskProject(lines: string[], index: number): string {
@@ -390,7 +419,7 @@ export function archive(lines: string[], sels: Sel[]): Result {
   return { lines: newLines, selection: mapSelections(sels, out, newLines) }
 }
 
-const HAVE_DATE = new RegExp(String.raw`^\s*.*?\s@(?:done|cancelled)\s*(\(${DATE_CHARS_NO_AT}*\)).*$`, 'u')
+const HAVE_DATE = new RegExp(String.raw`^\s*.*?\s@(?:done|cancelled)\s*(\(${DATE_CHARS_NO_AT}*\)).*$`, 'su')
 
 /** PlainTasksSortByDate: dated archive entries (with their notes) newest first, right under `Archive:`. */
 function sortArchive(lines: Tracked[]): Tracked[] {
@@ -446,7 +475,7 @@ function mapSelections(sels: Sel[], out: Tracked[], newLines: string[]): Sel[] {
 
 // ---- stats (PlainTasksStatsStatus.get_stats) ----------------------------------------------------
 
-const LAST_DONE = new RegExp(String.raw`^\s*.*?\s@(?:done)\s*(\(${DATE_CHARS_NO_AT}*\)).*$`, 'u')
+const LAST_DONE = new RegExp(String.raw`^\s*.*?\s@(?:done)\s*(\(${DATE_CHARS_NO_AT}*\)).*$`, 'su')
 
 /** Python's round(): halves go to the even neighbour. */
 const roundHalfEven = (x: number) => {

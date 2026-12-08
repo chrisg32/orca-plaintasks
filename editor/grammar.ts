@@ -12,7 +12,34 @@
 /** Oniguruma's Unicode `\w`. */
 const W = String.raw`[\p{L}\p{M}\p{Nd}\p{Pc}]`
 
-const re = (source: string, flags = 'mu') => new RegExp(source, flags)
+/**
+ * Oniguruma reads `.` and `$` with only "\n" as a line break; JavaScript's `m` flag and `.` also
+ * break on U+2028/U+2029 (and `\r`). Each line is matched with its "\n" appended, so outside
+ * character classes `.` becomes `[^\n]` and `$` becomes `(?=\n)`.
+ */
+function oniguruma(source: string): string {
+  let out = ''
+  let inClass = false
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]
+    if (c === '\\') {
+      out += c + source[++i]
+      continue
+    }
+    if (inClass) {
+      if (c === ']') inClass = false
+      out += c
+    } else if (c === '[') {
+      inClass = true
+      out += c
+    } else if (c === '.') out += '[^\\n]'
+    else if (c === '$') out += '(?=\\n)'
+    else out += c
+  }
+  return out
+}
+
+const re = (source: string, flags = 'u') => new RegExp(oniguruma(source), flags)
 
 // ---- main context -------------------------------------------------------------------------------
 
@@ -53,12 +80,12 @@ const CRITICAL = String.raw`(?<=\s)@critical|✭critical`
 
 const escapeRe = (s: string) => s.replace(/\*/g, '\\*')
 const italicClose = (marker: string) =>
-  re(String.raw`(?<=\S)(${escapeRe(marker)})(?!${escapeRe(marker)}|${W}|\d)`, 'gmu')
+  re(String.raw`(?<=\S)(${escapeRe(marker)})(?!${escapeRe(marker)}|${W}|\d)`, 'gu')
 const boldClose = (marker: string) =>
-  re(String.raw`(?<=\S)(${escapeRe(marker)})(?:(?!${W}|\d|\n)|(?=\s|$))`, 'gmu')
+  re(String.raw`(?<=\S)(${escapeRe(marker)})(?:(?!${W}|\d|\n)|(?=\s|$))`, 'gu')
 
 type Rule = { kind: 'italic' | 'bold' | 'url' | 'tag' | 'today' | 'low' | 'high' | 'critical'; re: RegExp }
-const rule = (kind: Rule['kind'], source: string): Rule => ({ kind, re: re(source, 'gmu') })
+const rule = (kind: Rule['kind'], source: string): Rule => ({ kind, re: re(source, 'gu') })
 
 /** Includes of the notes context, in upstream order. */
 const NOTE_RULES: Rule[] = [rule('italic', ITALIC_OPEN), rule('bold', BOLD_OPEN), rule('url', URL)]

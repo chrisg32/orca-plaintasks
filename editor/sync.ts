@@ -1,6 +1,24 @@
 // The only code that talks to Orca's document API: sends edits, keeps unsaved typing and merges
 // writes made outside the editor (an agent or another program changing the file on disk).
 
+/** Any line break: CRLF, LF or a lone CR, as CodeMirror splits lines. */
+export const LINE_BREAK = /\r\n?|\n/
+
+/** The most common line break in `text` (CRLF wins ties), or null when it has none. */
+export function dominantEol(text: string): '\n' | '\r\n' | '\r' | null {
+  let crlf = 0
+  let lf = 0
+  let cr = 0
+  for (const m of text.matchAll(/\r\n?|\n/g)) {
+    if (m[0] === '\r\n') crlf++
+    else if (m[0] === '\n') lf++
+    else cr++
+  }
+  if (crlf + lf + cr === 0) return null
+  if (crlf >= lf && crlf >= cr) return '\r\n'
+  return lf >= cr ? '\n' : '\r'
+}
+
 type Hunk = { start: number; end: number; lines: string[] }
 
 /** Line hunks turning `base` into `other`: base[start, end) is replaced by `lines`. */
@@ -60,24 +78,35 @@ function diff(base: string[], other: string[]): Hunk[] {
 export function mergeText(base: string, outside: string, mine: string): string {
   if (mine === base) return outside
   if (outside === base || outside === mine) return mine
-  const eol = /\r\n/.test(base + outside + mine) ? '\r\n' : '\n'
-  const split = (s: string) => s.split(/\r?\n/)
+  const eol = dominantEol(outside) ?? dominantEol(mine) ?? dominantEol(base) ?? '\n'
+  const split = (s: string) => s.split(LINE_BREAK)
   const b = split(base)
   const theirs = diff(b, split(outside)).map((h) => ({ ...h, side: 0 }))
   const ours = diff(b, split(mine)).map((h) => ({ ...h, side: 1 }))
-  const all = [...theirs, ...ours].sort((x, y) => x.start - y.start || x.side - y.side)
+  // Pure insertions sort before a change that starts on the same line, so they are written first.
+  const isInsert = (h: Hunk) => h.start === h.end
+  const all = [...theirs, ...ours].sort(
+    (x, y) => x.start - y.start || Number(isInsert(y)) - Number(isInsert(x)) || x.side - y.side
+  )
+  /** Two hunks conflict when they change the same base lines, when both insert at the same
+   *  point, or when one inserts strictly inside the lines the other changes. An insertion right
+   *  before (or after) a changed range does not conflict with it. */
+  const conflicts = (a: Hunk, b: Hunk) => {
+    if (isInsert(a) && isInsert(b)) return a.start === b.start
+    if (isInsert(a)) return b.start < a.start && a.start < b.end
+    if (isInsert(b)) return a.start < b.start && b.start < a.end
+    return a.start < b.end && b.start < a.end
+  }
 
   const out: string[] = []
   let pos = 0
   let k = 0
   while (k < all.length) {
-    // Gather every hunk that overlaps (or shares an insertion point with) this one.
+    // Gather every hunk that conflicts with one already in the group.
     let start = all[k].start
     let end = all[k].end
     const group = [all[k++]]
-    // Overlapping ranges, or two edits starting at the same line, conflict; a hunk that starts
-    // where another ends does not.
-    while (k < all.length && (all[k].start < end || all[k].start === start)) {
+    while (k < all.length && group.some((g) => conflicts(g, all[k]))) {
       end = Math.max(end, all[k].end)
       group.push(all[k++])
     }
