@@ -1,0 +1,23 @@
+{
+  "name": "orca-plaintasks",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PlainTasks todo-list editor for Orca (dev tooling only; the plugin itself needs no build step).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build:vendor": "node scripts/build-vendor.mjs",
+    "typecheck": "tsc -p .",
+    "test": "orca plugin test . --json",
+    "validate": "orca plugin validate . --json"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/language": "^6.11.0",
+    "@codemirror/search": "^6.5.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
