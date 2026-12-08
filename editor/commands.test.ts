@@ -327,3 +327,26 @@ test('URL under the cursor', () => {
   assert.equal(cmd.urlAt('go to https://example.com/a?b=1, then', 12), 'https://example.com/a?b=1')
   assert.equal(cmd.urlAt('nothing here', 3), null)
 })
+
+// ---- hover menu ---------------------------------------------------------------------------------
+
+test('hover menu: actions per task state, only on the bullet', () => {
+  assert.deepEqual(cmd.hoverActions('  ☐ write', 2), ['complete', 'cancel'])
+  assert.deepEqual(cmd.hoverActions('  ☐ write', 3), ['complete', 'cancel']) // just after the bullet
+  assert.equal(cmd.hoverActions('  ☐ write', 6), null) // on the text
+  assert.equal(cmd.hoverActions('  ☐ write', 0), null) // in the indent
+  assert.deepEqual(cmd.hoverActions(' ✔ done @done (26-12-08 10:00)', 1), ['archive', 'complete'])
+  assert.deepEqual(cmd.hoverActions(' ✘ nope @cancelled (26-12-08 10:00)', 1), ['archive', 'complete', 'cancel'])
+  assert.deepEqual(cmd.hoverActions(' [ ] box', 2), ['complete', 'cancel'])
+  assert.equal(cmd.hoverActions('Project:', 0), null)
+  assert.equal(cmd.hoverActions('a note', 0), null)
+})
+
+test('hover Archive moves only that task (upstream partial archive)', () => {
+  const lines = L('P:\n ✔ one @done (26-12-08 10:00)\n   its note\n ✔ two @done (26-12-08 11:00)')
+  assert.equal(
+    J(cmd.archive(lines, [at(1, 1)], undefined, true)),
+    'P:\n ✔ two @done (26-12-08 11:00)\n\n＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿\nArchive:\n ✔ one @done (26-12-08 10:00) @project(P)\n  its note\n'
+  )
+  assert.equal(cmd.archive(L('P:\n ☐ open'), [at(1)], undefined, true).message, 'Nothing to archive')
+})

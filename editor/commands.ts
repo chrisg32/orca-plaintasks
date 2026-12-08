@@ -361,8 +361,16 @@ export function taskProject(lines: string[], index: number): string {
   return hierarchy
 }
 
-/** Cmd+Shift+A: move done and cancelled tasks, with their notes, under `Archive:`. */
-export function archive(lines: string[], sels: Sel[], o: Options = DEFAULT_OPTIONS): Result {
+/**
+ * Cmd+Shift+A: move done and cancelled tasks, with their notes, under `Archive:`. With `partial`
+ * (the hover menu's Archive, upstream's `partial: True`) only the selected done or cancelled tasks.
+ */
+export function archive(
+  lines: string[],
+  sels: Sel[],
+  o: Options = DEFAULT_OPTIONS,
+  partial = false
+): Result {
   const { archiveName, beforeBullet } = o
   const text = lines.join('\n')
   const archivePos = text.indexOf(archiveName)
@@ -377,7 +385,10 @@ export function archive(lines: string[], sels: Sel[], o: Options = DEFAULT_OPTIO
 
   // Done and cancelled tasks above the archive, and the notes right under each.
   const picked = new Set<number>()
-  for (let i = 0; i < lines.length && lineStarts[i] < limit; i++) {
+  const candidates = partial
+    ? selectedLines(sels)
+    : lines.map((_, i) => i).filter((i) => lineStarts[i] < limit)
+  for (const i of candidates) {
     const kind = kindOf(lines[i])
     if (kind !== 'completed' && kind !== 'cancelled') continue
     picked.add(i)
@@ -599,4 +610,23 @@ export function urlAt(line: string, ch: number): string | null {
   const m = URL_REGEX.exec(line.slice(a, b))
   if (!m) return null
   return m[0].includes('://') ? m[0] : 'http://' + m[0]
+}
+
+// ---- hover menu (PlainTasksHover) ---------------------------------------------------------------
+
+export type HoverAction = 'complete' | 'cancel' | 'archive'
+
+/**
+ * The actions PlainTasks' popup offers when the pointer rests on a task's bullet at `ch`, or null
+ * when `ch` is not on (or just after) a bullet. "Archive to file" is left out: a plugin cannot
+ * write other files.
+ */
+export function hoverActions(line: string, ch: number): HoverAction[] | null {
+  const info = parseLine(line)
+  const bullet = info.spans.find((s) => s.cls.endsWith('-bullet'))
+  if (!bullet || !(bullet.from <= ch && ch <= bullet.to)) return null
+  if (info.kind === 'pending') return ['complete', 'cancel']
+  if (info.kind === 'completed') return ['archive', 'complete']
+  if (info.kind === 'cancelled') return ['archive', 'complete', 'cancel']
+  return null
 }
