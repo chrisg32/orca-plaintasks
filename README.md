@@ -33,7 +33,7 @@ default yellow theme, and the PlainTasks shortcuts work on them.
 | ⌘ Enter | Ctrl+Enter | Toggle task: turns the line into a task, or a task line back into plain text (see below) |
 | ⌘ I | Ctrl+I | New task: after a task, under a project (indented), or turns the current line into a task |
 | ⌘ Shift Enter | Ctrl+Shift+Enter | New task with `@created(date)` |
-| ⌘ D | Ctrl+D | Toggle done: adds `@done (date)`, and `@lasted(…)` when the task has `@started` |
+| ⌘ D | Ctrl+D | Toggle done: adds `@done (date)`, and `@lasted(…)` when the task has `@started`; on a project, `@total(…)` of the times below it |
 | Ctrl C | Alt+C | Toggle cancelled: adds `@cancelled (date)`, and `@wasted(…)` when the task has `@started` |
 | ⌘ Shift A | Ctrl+Shift+A | Archive done and cancelled tasks, with their notes, under `Archive:` with `@project(Parent / Sub)`, newest first |
 | ⌘ Shift U | Ctrl+Shift+U | Open the link under the cursor (`<https://…>` or a bare `www.…` / `https://…` link) |
@@ -81,6 +81,11 @@ Compared with PlainTasks in Sublime Text, version 0.1 does not have:
 - **Settings**: bullets, date format, stats format and the other PlainTasks themes are fixed to the
   defaults.
 - Spell check, HTML export, and copying the stats to the clipboard.
+- **Exotic Unicode.** The grammar matches Sublime's except where JavaScript and Oniguruma disagree
+  on what `\w` and whitespace are: a line starting with `Ⅳ`, `²` or `½` before a colon is not a
+  project, and a leading U+FEFF (byte-order mark) is treated as whitespace.
+- **Mixed line endings.** A file that mixes CRLF and LF is saved with whichever is more common the
+  first time you edit it. (A file with one kind keeps it.)
 
 ## Development
 
