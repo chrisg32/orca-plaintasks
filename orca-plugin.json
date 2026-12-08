@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "plaintasks",
   "name": "PlainTasks for Orca",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "An unofficial port of the Sublime Text PlainTasks package: projects, ☐ ✔ ✘ tasks, @tags and an archive, in PlainTasks' yellow theme, with its shortcuts.",
   "author": {
     "name": "Chris Gonzales",

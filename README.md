@@ -18,6 +18,8 @@ default yellow theme, and the PlainTasks shortcuts work on them.
 - **Stats bar** at the bottom: `4/10 done (40%) ■■■■□□□□□□ Last task @done (26-12-08 14:05)`.
 - **Commands** with PlainTasks' shortcuts (below): new task, done, cancelled, archive, open link,
   Tab snippets and moving lines.
+- **Hover menu** on a task's bullet, as in PlainTasks: toggle complete, toggle cancel, and archive
+  just that task.
 - **Folding** by indentation, from the triangles in the gutter.
 - **New Todo List** in Orca's + menu and command palette: a new `.todo` file that opens in PlainTasks.
 - **Works with agents.** Orca saves and reloads the file. If an agent changes the file while you
@@ -103,6 +105,7 @@ Compared with PlainTasks in Sublime Text, this plugin does not have:
 - **Filter by tags** and **fold to due tasks**, the PlainTasks fold commands.
 - **`@due` features**: short-date expansion (`@due(+2w)`), past-due and due-soon highlighting,
   and sorting by due date and priority (`F5` / `F7`).
+- **Archive to file** in the bullet's hover menu (it writes another file).
 - **Settings** for features that are not here yet (due dates, past-due highlighting), and
   Sublime's own editor settings (font, tab size, line numbers), which follow Orca instead.
 - Spell check, HTML export, and copying the stats to the clipboard.

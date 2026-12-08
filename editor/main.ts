@@ -20,6 +20,7 @@ import {
   highlightSpecialChars,
   history,
   historyKeymap,
+  hoverTooltip,
   indentLess,
   indentMore,
   indentUnit,
@@ -65,8 +66,9 @@ let opts = toOptions(settings)
 function applySettings(next: PlainTasksSettings) {
   settings = next
   opts = toOptions(next)
-  const theme = THEMES.some((t) => t.id === next.colorScheme) ? next.colorScheme : 'default'
-  document.documentElement.dataset.ptTheme = theme
+  const theme = THEMES.find((t) => t.id === next.colorScheme) ?? THEMES[0]
+  document.documentElement.dataset.ptTheme = theme.id
+  document.documentElement.classList.toggle('pt-dark', theme.dark)
 }
 applySettings(DEFAULT_SETTINGS)
 
@@ -326,6 +328,58 @@ const plainTasksKeys: KeyBinding[] = [
   { mac: 'Mod-Ctrl-ArrowDown', win: 'Ctrl-Shift-ArrowDown', linux: 'Ctrl-Shift-ArrowDown', run: moveLineDown }
 ]
 
+// ---- hover menu on a task's bullet (PlainTasksHover) ------------------------------------------------
+
+const HOVER_ITEMS: Record<cmd.HoverAction, { icon: string; label: string; cls: string }> = {
+  complete: { icon: '✔', label: 'Toggle complete', cls: 'pt-hover-done' },
+  cancel: { icon: '✘', label: 'Toggle cancel', cls: 'pt-hover-cancel' },
+  archive: { icon: '📚', label: 'Archive', cls: 'pt-hover-archive' }
+}
+
+function runHoverAction(view: EditorView, pos: number, action: cmd.HoverAction) {
+  // As upstream: put the cursor where the pointer was, then run the command there.
+  view.dispatch({ selection: EditorSelection.cursor(pos) })
+  const fns = {
+    complete: cmd.toggleDone,
+    cancel: cmd.toggleCancelled,
+    archive: (lines: string[], sels: cmd.Sel[], _now: Date, o: cmd.Options) => cmd.archive(lines, sels, o, true)
+  }
+  run(fns[action])(view)
+  view.focus()
+}
+
+const bulletMenu = hoverTooltip(
+  (view, pos) => {
+    if (view.state.readOnly) return null
+    const line = view.state.doc.lineAt(pos)
+    const actions = cmd.hoverActions(line.text, pos - line.from)
+    if (!actions) return null
+    return {
+      pos,
+      above: false,
+      create() {
+        const dom = document.createElement('div')
+        dom.className = 'pt-hover'
+        for (const action of actions) {
+          const item = HOVER_ITEMS[action]
+          const row = document.createElement('button')
+          row.type = 'button'
+          row.className = `pt-hover-item ${item.cls}`
+          row.innerHTML = '<span class="pt-hover-icon"></span><span class="pt-hover-label"></span>'
+          row.querySelector('.pt-hover-icon')!.textContent = item.icon
+          row.querySelector('.pt-hover-label')!.textContent = item.label
+          // Keep the editor focused: act on click, never take focus on mousedown.
+          row.addEventListener('mousedown', (e) => e.preventDefault())
+          row.addEventListener('click', () => runHoverAction(view, pos, action))
+          dom.append(row)
+        }
+        return { dom }
+      }
+    }
+  },
+  { hideOnChange: true, hoverTime: 200 }
+)
+
 /** Typing `*` or `_` with text selected wraps the selection (bold/italic markers). */
 const wrapSelection = EditorView.inputHandler.of((view, _from, _to, text) => {
   if ((text !== '*' && text !== '_') || view.state.selection.ranges.every((r) => r.empty)) return false
@@ -350,11 +404,14 @@ const wrapSelection = EditorView.inputHandler.of((view, _from, _to, text) => {
 
 let liveView: EditorView | undefined
 
-type Typography = { cssFontFamily: string; fontSize: number }
+type Typography = { cssFontFamily: string; fontSize: number; lineHeight?: number }
 function applyTypography(t: Typography) {
   const root = document.documentElement.style
   if (t.cssFontFamily) root.setProperty('--pt-font', t.cssFontFamily)
   if (t.fontSize) root.setProperty('--pt-size', `${t.fontSize}px`)
+  // Orca's editor line height in pixels when the person set one; 0 means automatic, where todo
+  // files keep a Sublime-like 1.3.
+  root.setProperty('--pt-line', t.lineHeight && t.lineHeight > 0 ? `${t.lineHeight}px` : '1.3')
   // Line heights changed: let CodeMirror measure again so the fold gutter stays aligned.
   liveView?.requestMeasure()
 }
@@ -401,6 +458,7 @@ function stateConfig(text: string, readOnly: boolean): EditorStateConfig {
       EditorView.lineWrapping,
       highlighter,
       wrapSelection,
+      bulletMenu,
       Prec.highest(keymap.of(plainTasksKeys)),
       keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, ...searchKeymap]),
       EditorView.updateListener.of((u) => {

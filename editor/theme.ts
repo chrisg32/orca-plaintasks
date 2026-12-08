@@ -10,7 +10,7 @@ const LAYOUT = String.raw`
 :root {
   --pt-font: ui-monospace, Menlo, Monaco, Consolas, monospace;
   --pt-size: 13px;
-  --pt-line: 1.6;
+  --pt-line: 1.3;
   --pt-chrome: color-mix(in srgb, var(--pt-bg) 90%, var(--pt-ink));
   --pt-chrome-border: color-mix(in srgb, var(--pt-bg) 85%, var(--pt-ink));
   --pt-chrome-text: color-mix(in srgb, var(--pt-ink) 65%, var(--pt-bg));
@@ -63,6 +63,27 @@ body .cm-editor .cm-searchMatch-selected { background: #FF7F0066; }
    paints its background across the whole line: a band. */
 .pt-project-line { background-image: linear-gradient(var(--pt-band), var(--pt-band)); }
 .pt-header-text { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* Hover menu on a bullet, like PlainTasks' popup: the page colour lightened, coloured actions. */
+body .cm-editor .cm-tooltip.cm-tooltip-hover {
+  background: color-mix(in srgb, var(--pt-bg) 75%, #ffffff); color: var(--pt-ink);
+  border: 1px solid var(--pt-chrome-border); border-radius: 4px; padding: 4px 2px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+html.pt-dark body .cm-editor .cm-tooltip.cm-tooltip-hover { background: color-mix(in srgb, var(--pt-bg) 85%, #ffffff); }
+.pt-hover { display: flex; flex-direction: column; font: var(--pt-size) var(--pt-font); }
+.pt-hover-item {
+  all: unset; display: flex; align-items: baseline; gap: 0.6em; padding: 0.3em 0.8em;
+  cursor: pointer; border-radius: 3px; white-space: nowrap;
+}
+.pt-hover-item:hover { background: color-mix(in srgb, var(--pt-ink) 8%, transparent); }
+.pt-hover-icon { font-weight: bold; font-size: 1.15em; width: 1.2em; text-align: center; }
+.pt-hover-done { color: #00723e; }
+.pt-hover-cancel { color: #b60101; }
+.pt-hover-archive { color: #2a5d9f; }
+html.pt-dark .pt-hover-done { color: #4caf73; }
+html.pt-dark .pt-hover-cancel { color: #e5534b; }
+html.pt-dark .pt-hover-archive { color: #6aa0e0; }
 
 /* Stats bar, in place of Sublime's status bar text */
 #footer {
