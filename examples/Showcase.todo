@@ -1,0 +1,19 @@
+Orca PlainTasks:
+ ☐ Write the custom editor @high
+ ☐ Port the grammar from PlainTasks @today
+   Notes stay grey, with _italic_ and **bold** text
+   and links like <https://github.com/aziz/PlainTasks>
+ ✔ Bundle CodeMirror 6 @done (26-12-08 14:05)
+ ✘ Ship a TextMate theme instead @cancelled (26-12-08 13:40)
+ ☐ Decide on file links @low
+ ☐ Fix the crash on save @critical
+ Release:
+   ☐ Tag v0.1.0 @started(26-12-08 15:00)
+   - Write the README
+
+--- ✄ -----------------------
+
+＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿
+Archive:
+ ✔ Read the PlainTasks source @done (26-12-07 18:20) @project(Orca PlainTasks)
+ ✘ Use Monaco decorations @cancelled (26-12-07 11:02) @project(Orca PlainTasks)

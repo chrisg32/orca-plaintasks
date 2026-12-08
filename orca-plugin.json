@@ -1,0 +1,210 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "plaintasks",
+  "name": "PlainTasks for Orca",
+  "version": "0.1.0",
+  "description": "An unofficial port of the Sublime Text PlainTasks package: projects, ☐ ✔ ✘ tasks, @tags and an archive, in PlainTasks' yellow theme, with its shortcuts.",
+  "author": {
+    "name": "Chris Gonzales",
+    "url": "https://github.com/chrisg32"
+  },
+  "repository": "https://github.com/chrisg32/orca-plaintasks",
+  "homepage": "https://github.com/chrisg32/orca-plaintasks",
+  "license": "MIT",
+  "icon": "icon.png",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    }
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "id": "plaintasks",
+        "title": "PlainTasks",
+        "extensions": [
+          ".todo",
+          ".todolist",
+          ".tasks",
+          ".taskpaper"
+        ],
+        "filenames": [
+          "TODO"
+        ],
+        "entry": "editor/main.ts",
+        "priority": "default",
+        "contentKind": "text",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "todo",
+        "title": "New Todo List",
+        "extension": ".todo",
+        "template": "templates/new.todo"
+      }
+    ],
+    "settings": [
+      {
+        "key": "colorScheme",
+        "title": "Colour scheme",
+        "description": "One of the PlainTasks colour schemes. The todo page keeps its own colours, whatever Orca's theme.",
+        "type": "string",
+        "default": "default",
+        "enum": [
+          "default",
+          "dark",
+          "gray",
+          "eighties-colored",
+          "eighties-dark",
+          "monokai",
+          "solarized-light",
+          "solarized-dark"
+        ],
+        "enumLabels": [
+          "PlainTasks (yellow)",
+          "Dark",
+          "Gray",
+          "Eighties",
+          "Eighties Dark",
+          "Monokai",
+          "Solarized Light",
+          "Solarized Dark"
+        ]
+      },
+      {
+        "key": "openBullet",
+        "title": "Open task bullet",
+        "description": "Bullet for new tasks. Every bullet in the list is read as a task, whichever you pick.",
+        "type": "string",
+        "default": "☐",
+        "enum": [
+          "☐",
+          "-",
+          "❍",
+          "❑",
+          "■",
+          "□",
+          "▪",
+          "▫",
+          "–",
+          "—",
+          "≡",
+          "→",
+          "›",
+          "[ ]"
+        ]
+      },
+      {
+        "key": "doneBullet",
+        "title": "Done task bullet",
+        "type": "string",
+        "default": "✔",
+        "enum": [
+          "✔",
+          "+",
+          "✓",
+          "√",
+          "[x]"
+        ]
+      },
+      {
+        "key": "cancelledBullet",
+        "title": "Cancelled task bullet",
+        "type": "string",
+        "default": "✘",
+        "enum": [
+          "✘",
+          "x",
+          "[-]",
+          "❌"
+        ]
+      },
+      {
+        "key": "cmdEnterToggles",
+        "title": "⌘Enter toggles a line between task and text",
+        "description": "On a task line, ⌘Enter (Ctrl+Enter) removes the bullet. Off: ⌘Enter adds a task after it, as in PlainTasks. ⌘I always adds a task.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "statsFormat",
+        "title": "Stats bar format",
+        "description": "$o pending, $d done, $c cancelled, $n done and cancelled, $a all, $percent, $progress (a 10-cell bar), $last (date of the latest @done).",
+        "type": "string",
+        "default": "$n/$a done ($percent%) $progress Last task @done $last",
+        "maxLength": 200
+      },
+      {
+        "key": "statsIgnoreArchive",
+        "title": "Leave archived tasks out of the stats",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "statsShowProgress",
+        "title": "Show the progress bar in the stats",
+        "description": "Fills $progress with ■□ cells; hidden below 10% as in PlainTasks.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "archiveName",
+        "title": "Archive project name",
+        "description": "The project done and cancelled tasks are moved under by ⌘⇧A. Keep it unique in your files.",
+        "type": "string",
+        "default": "Archive:",
+        "maxLength": 60
+      },
+      {
+        "key": "archiveNewestFirst",
+        "title": "Newest archived tasks on top",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "archiveProjectAfter",
+        "title": "Add @project(...) after archived tasks",
+        "description": "Off: put the project name before the task instead (\"✔ Project: task\").",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "dateFormat",
+        "title": "Date format",
+        "description": "Python strftime format for @done, @cancelled, @created and Tab dates. Keep the parentheses so @lasted, the archive sort and $last can read the dates back. Supports %Y %y %m %d %H %I %M %S %p %b %B %a %A %j.",
+        "type": "string",
+        "default": "(%y-%m-%d %H:%M)",
+        "maxLength": 60
+      },
+      {
+        "key": "doneTag",
+        "title": "Add @done and @cancelled tags",
+        "description": "Off: only the date is added when a task is done or cancelled.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "decimalMinutes",
+        "title": "Show @lasted and @wasted as decimal hours",
+        "description": "\"2.50\" instead of \"2:30\".",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "taskpaperCompatible",
+        "title": "TaskPaper compatible",
+        "description": "Use - for every bullet, tabs before tasks and @done(date) with no space, so TaskPaper can read the file.",
+        "type": "boolean",
+        "default": false
+      }
+    ]
+  }
+}
