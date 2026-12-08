@@ -124,5 +124,5 @@ file (`examples/Tutorial.todo`) from PlainTasks:
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 `vendor/codemirror.js` bundles [CodeMirror 6](https://codemirror.net) (`@codemirror/*`,
-`@lezer/*`, `style-mod`, `w3c-keyname`, `crelt`), MIT licensed, Copyright (C) 2018-2021 by Marijn
+`@lezer/*`, `@marijn/find-cluster-break`, `style-mod`, `w3c-keyname`, `crelt`), MIT licensed, Copyright (C) 2018-2021 by Marijn
 Haverbeke and others.
