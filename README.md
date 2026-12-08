@@ -19,6 +19,7 @@ default yellow theme, and the PlainTasks shortcuts work on them.
 - **Commands** with PlainTasks' shortcuts (below): new task, done, cancelled, archive, open link,
   Tab snippets and moving lines.
 - **Folding** by indentation, from the triangles in the gutter.
+- **New Todo List** in Orca's + menu and command palette: a new `.todo` file that opens in PlainTasks.
 - **Works with agents.** Orca saves and reloads the file. If an agent changes the file while you
   have unsaved edits, both sets of changes are kept.
 

@@ -12,6 +12,7 @@
   "repository": "https://github.com/chrisg32/orca-plaintasks",
   "homepage": "https://github.com/chrisg32/orca-plaintasks",
   "license": "MIT",
+  "icon": "icon.png",
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -35,6 +36,14 @@
         "priority": "default",
         "contentKind": "text",
         "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "todo",
+        "title": "New Todo List",
+        "extension": ".todo",
+        "template": "templates/new.todo"
       }
     ]
   }
