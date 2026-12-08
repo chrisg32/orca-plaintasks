@@ -36,6 +36,20 @@ body .cm-editor .cm-foldGutter .cm-gutterElement:hover span { opacity: 1; color:
 body .cm-editor .cm-foldPlaceholder { background: #00000014; border: none; color: #00000080; padding: 0 4px; margin: 0 2px; border-radius: 3px; }
 body .cm-editor .cm-activeLineGutter { background: transparent; }
 body .cm-editor .cm-panels { background: #e4dda6; color: #000000; border-color: #0000001a; }
+body .cm-editor .cm-panel.cm-search { font: 12px var(--pt-font); padding: 4px 8px; }
+body .cm-editor .cm-panel.cm-search input,
+body .cm-editor .cm-panel.cm-search button {
+  font: inherit; color: #000000; background: #f5f0c8; border: 1px solid #00000033;
+  border-radius: 3px; padding: 1px 6px; margin: 2px 4px 2px 0;
+}
+body .cm-editor .cm-panel.cm-search input.cm-textfield { width: 16em; }
+body .cm-editor .cm-panel.cm-search button:hover { background: #fffbe0; }
+body .cm-editor .cm-panel.cm-search label { font-size: 11px; color: #00000099; margin-right: 6px; }
+body .cm-editor .cm-panel.cm-search button[name=close] {
+  background: transparent; border: none; color: #00000080; font-size: 16px; padding: 0 4px;
+}
+body .cm-editor .cm-searchMatch { background: #EADD4E99; outline: 1px solid #00000022; }
+body .cm-editor .cm-searchMatch-selected { background: #FF7F0066; }
 
 /* Project header: keyword.control.header.todo. The scope includes the line break, so Sublime
    paints its background across the whole line: a band. */
