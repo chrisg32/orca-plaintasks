@@ -79,21 +79,19 @@ in every scheme, which is hard to read on the dark ones.
 
 ## Install
 
-The plugin will be listed in the Orca plugin directory. Until then, load it from a clone:
+[**Open in Orca**](https://orca.dev/plugins/chrisg32.plaintasks?catalog=community), or in Orca open
+Settings → Plugins and search for **PlainTasks for Orca**.
 
-```sh
-git clone https://github.com/chrisg32/orca-plaintasks
-orca plugin dev load ./orca-plaintasks
-```
+Orca asks you to approve it: it runs its own editor in a sandboxed frame and asks only to read and
+change its own settings. Todo files then open in PlainTasks. The **Source** toggle on the tab
+switches to Orca's normal text editor. The editor needs the Orca desktop app; browser clients open
+the file as plain text.
 
-Orca asks you to approve it (it runs its own editor in a sandboxed frame and asks for no other
-access). Todo files then open in PlainTasks. The **Source** toggle on the tab switches to Orca's
-normal text editor. The editor needs the Orca desktop app; browser clients open the file as
-plain text.
+To run it from a clone instead (for development), see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Known limitations
 
-Compared with PlainTasks in Sublime Text, version 0.1 does not have:
+Compared with PlainTasks in Sublime Text, this plugin does not have:
 
 - **File links** (`.\file\`, `[[path]]`, `[](path)`, `Ctrl+O`). An Orca editor never learns the
   path of the file it shows, so it cannot resolve them.
