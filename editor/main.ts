@@ -37,7 +37,9 @@ import {
 import * as cmd from './commands.ts'
 import { parseLine } from './grammar.ts'
 import { LINE_BREAK, dominantEol, start } from './sync.ts'
+import { DEFAULT_SETTINGS, readSettings, toOptions, type PlainTasksSettings } from './settings.ts'
 import { CSS } from './theme.ts'
+import { THEMES } from './themes.ts'
 
 // ---- page ---------------------------------------------------------------------------------------
 
@@ -55,12 +57,38 @@ messageEl.className = 'message'
 footer.append(statsEl, messageEl)
 document.body.append(host, footer)
 
+// ---- settings -----------------------------------------------------------------------------------
+
+let settings: PlainTasksSettings = DEFAULT_SETTINGS
+let opts = toOptions(settings)
+
+function applySettings(next: PlainTasksSettings) {
+  settings = next
+  opts = toOptions(next)
+  const theme = THEMES.some((t) => t.id === next.colorScheme) ? next.colorScheme : 'default'
+  document.documentElement.dataset.ptTheme = theme
+}
+applySettings(DEFAULT_SETTINGS)
+
+/** Reads the settings Orca stores for the plugin; an older Orca or a missing grant keeps the defaults. */
+async function loadSettings(): Promise<void> {
+  try {
+    applySettings(readSettings((await orca.settings.get()) as Record<string, unknown>))
+  } catch {
+    applySettings(DEFAULT_SETTINGS)
+  }
+}
+
 // ---- highlighting -------------------------------------------------------------------------------
 
 const marks = new Map<string, Decoration>()
+const INLINE = new Set(['italic', 'italic-mark', 'bold', 'bold-mark', 'url'])
 const mark = (cls: string) => {
   let d = marks.get(cls)
-  if (!d) marks.set(cls, (d = Decoration.mark({ class: 'pt-' + cls })))
+  if (!d) {
+    const classes = cls.split(' ').map((c) => 'pt-' + c).join(' ')
+    marks.set(cls, (d = Decoration.mark({ class: classes })))
+  }
   return d
 }
 const projectLine = Decoration.line({ class: 'pt-project-line' })
@@ -78,7 +106,12 @@ function decorate(view: EditorView): DecorationSet {
         const b = line.text.trimEnd().length
         if (b > a) ranges.push(mark('header-text').range(line.from + a, line.from + b))
       }
-      for (const s of info.spans) ranges.push(mark(s.cls).range(line.from + s.from, line.from + s.to))
+      // Bold, italic and URLs are coloured by the line they sit in (a note or a pending task).
+      const ctx = info.kind === 'note' || info.kind === 'pending' ? ` in-${info.kind}` : ''
+      for (const s of info.spans) {
+        const cls = INLINE.has(s.cls) ? s.cls + ctx : s.cls
+        ranges.push(mark(cls).range(line.from + s.from, line.from + s.to))
+      }
       pos = line.to + 1
     }
   }
@@ -130,7 +163,7 @@ let statsTimer: ReturnType<typeof setTimeout> | undefined
 function refreshStats(state: EditorState) {
   clearTimeout(statsTimer)
   statsTimer = setTimeout(() => {
-    statsEl.textContent = cmd.stats(state.doc.toJSON())
+    statsEl.textContent = cmd.stats(state.doc.toJSON(), opts)
   }, 80)
 }
 
@@ -213,10 +246,10 @@ function apply(view: EditorView, result: cmd.Result) {
 }
 
 const run =
-  (fn: (lines: string[], sels: cmd.Sel[], now: Date) => cmd.Result) =>
+  (fn: (lines: string[], sels: cmd.Sel[], now: Date, o: cmd.Options) => cmd.Result) =>
   (view: EditorView): boolean => {
     if (view.state.readOnly) return false
-    apply(view, fn(view.state.doc.toJSON(), selections(view.state), new Date()))
+    apply(view, fn(view.state.doc.toJSON(), selections(view.state), new Date(), opts))
     return true
   }
 
@@ -228,7 +261,7 @@ function tab(view: EditorView): boolean {
   const now = new Date()
   const tr = state.changeByRange((range) => {
     const line = state.doc.lineAt(range.head)
-    const action = cmd.tabAction(line.text.slice(0, range.head - line.from), now)
+    const action = cmd.tabAction(line.text.slice(0, range.head - line.from), now, opts)
     if (!action) {
       return { changes: { from: range.head, insert: '  ' }, range: EditorSelection.cursor(range.head + 2) }
     }
@@ -266,13 +299,20 @@ const isMac = /Mac|iP(hone|ad|od)/.test(navigator.platform)
 
 const plainTasksKeys: KeyBinding[] = [
   // Cmd+Enter toggles task/text (a deliberate change from upstream); Cmd+I is upstream's new task.
-  { key: 'Mod-Enter', run: run(cmd.toggleTask) },
-  { key: 'Mod-i', run: run(cmd.newTask) },
+  // Cmd+Enter toggles task/text by default (a deliberate change from upstream, see the
+  // cmdEnterToggles setting); Cmd+I is always upstream's new task.
+  {
+    key: 'Mod-Enter',
+    run: run((lines, sels, _now, o) =>
+      settings.cmdEnterToggles ? cmd.toggleTask(lines, sels, o) : cmd.newTask(lines, sels, o)
+    )
+  },
+  { key: 'Mod-i', run: run((lines, sels, _now, o) => cmd.newTask(lines, sels, o)) },
   { key: 'Mod-Shift-Enter', run: run(cmd.newTaskWithDate) },
   { key: 'Mod-d', run: run(cmd.toggleDone) },
   // Sublime: ctrl+c on macOS, alt+c on Windows and Linux (ctrl+c copies there).
   { mac: 'Ctrl-c', win: 'Alt-c', linux: 'Alt-c', run: run(cmd.toggleCancelled) },
-  { key: 'Mod-Shift-a', run: run((lines, sels) => cmd.archive(lines, sels)) },
+  { key: 'Mod-Shift-a', run: run((lines, sels, _now, o) => cmd.archive(lines, sels, o)) },
   {
     key: 'Mod-Shift-u',
     run: (view) => {
@@ -308,11 +348,15 @@ const wrapSelection = EditorView.inputHandler.of((view, _from, _to, text) => {
 
 // ---- typography: follow Orca's editor font --------------------------------------------------------
 
+let liveView: EditorView | undefined
+
 type Typography = { cssFontFamily: string; fontSize: number }
 function applyTypography(t: Typography) {
   const root = document.documentElement.style
   if (t.cssFontFamily) root.setProperty('--pt-font', t.cssFontFamily)
   if (t.fontSize) root.setProperty('--pt-size', `${t.fontSize}px`)
+  // Line heights changed: let CodeMirror measure again so the fold gutter stays aligned.
+  liveView?.requestMeasure()
 }
 
 async function followTypography() {
@@ -368,12 +412,26 @@ function stateConfig(text: string, readOnly: boolean): EditorStateConfig {
   }
 }
 
-void followTypography()
+// Font and settings first, so the editor is measured once with its final line heights.
+await Promise.all([followTypography(), loadSettings()])
 const doc = await start()
 eol = dominantEol(doc.value) ?? '\n'
 const view = new EditorView({ state: EditorState.create(stateConfig(doc.value, doc.readOnly)), parent: host })
-refreshStats(view.state)
+liveView = view
+statsEl.textContent = cmd.stats(view.state.doc.toJSON(), opts)
 view.focus()
+
+// A change in Orca's Settings applies at once: colours, bullets, formats and the stats bar.
+try {
+  orca.settings.onDidChange(() => {
+    void loadSettings().then(() => {
+      refreshStats(view.state)
+      view.requestMeasure()
+    })
+  })
+} catch {
+  // settings unavailable: keep the defaults
+}
 
 // The file changed outside (an agent, git, another editor): replace only what differs so the
 // cursor and scroll position stay put.

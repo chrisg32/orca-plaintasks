@@ -2,60 +2,43 @@
 // PlainTasks.py / PlainTasksDates.py (https://github.com/aziz/PlainTasks, MIT, Copyright 2012-2013
 // Allen Bargi). The editor turns each result into one CodeMirror transaction.
 
+import { strftime, strptime } from './dates.ts'
 import { parseLine, type LineKind } from './grammar.ts'
+import { DEFAULT_OPTIONS, type Options } from './settings.ts'
 
 export type Pos = { line: number; ch: number }
 export type Sel = { anchor: Pos; head: Pos }
 export type Result = { lines: string[]; selection: Sel[]; message?: string }
 
-/** Upstream defaults from PlainTasks (OSX).sublime-settings. */
-export const SETTINGS = {
-  openBullet: '☐',
-  doneBullet: '✔',
-  cancelledBullet: '✘',
-  /** before_tasks_bullet_margin 1, translate_tabs_to_spaces true */
-  beforeBullet: ' ',
-  /** tasks_bullet_space */
-  bulletSpace: ' ',
-  /** before_date_space */
-  beforeDate: ' ',
-  archiveName: 'Archive:',
-  archiveSeparator: '＿'.repeat(19),
-  separatorSnippet: '--- ✄ -----------------------',
-  statsFormat: '$n/$a done ($percent%) $progress Last task @done $last',
-  barFull: '■',
-  barEmpty: '□'
-} as const
+export type { Options } from './settings.ts'
 
-// ---- dates: date_format "(%y-%m-%d %H:%M)" ------------------------------------------------------
+// ---- dates (date_format) ------------------------------------------------------------------------
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** `now` in the default date_format, `(yy-mm-dd HH:MM)`. */
-export function formatDate(d: Date): string {
-  return `(${pad(d.getFullYear() % 100)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())})`
+/** `now` in the date_format setting (default `(yy-mm-dd HH:MM)`). */
+export function formatDate(d: Date, o: Options = DEFAULT_OPTIONS): string {
+  return strftime(d, o.dateFormat)
 }
 
-/** strptime(s, "(%y-%m-%d %H:%M)"), or null when it does not parse. */
-export function parseDate(s: string): Date | null {
-  const m = /^\((\d{1,2})-(\d{1,2})-(\d{1,2}) (\d{1,2}):(\d{1,2})\)$/.exec(s)
-  if (!m) return null
-  const [y, mo, d, h, mi] = m.slice(1).map(Number)
-  // %y: 69-99 are 1900s, 00-68 are 2000s (POSIX, as Python does).
-  const year = y < 69 ? 2000 + y : 1900 + y
-  if (mo < 1 || mo > 12 || h > 23 || mi > 59 || d < 1) return null
-  // Wall-clock time in UTC: Python subtracts naive datetimes, so a daylight-saving change in
-  // between must not add or remove an hour.
-  const date = new Date(Date.UTC(year, mo - 1, d, h, mi))
-  if (date.getUTCMonth() !== mo - 1) return null
-  return date
+/** strptime(s, date_format), or null when it does not parse. */
+export function parseDate(s: string, o: Options = DEFAULT_OPTIONS): Date | null {
+  return strptime(s, o.dateFormat)
 }
 
-/** Python's str(timedelta) with format_delta's trimming: "2:30", "1 day, 2:05", "3 days". */
-export function formatDelta(ms: number): string {
+/**
+ * format_delta: Python's str(timedelta) trimmed ("2:30", "1 day, 2:05", "3 days"), or with
+ * decimal_minutes the hours as a decimal ("2.50", "1 day, 0.25").
+ */
+export function formatDelta(ms: number, decimalMinutes = false): string {
   const total = Math.round(ms / 1000)
   const days = Math.floor(total / 86400)
   const rest = total - days * 86400
+  if (decimalMinutes) {
+    const unit = days === 1 ? ' day, ' : days > 1 ? ' days, ' : ''
+    const delta = `${days || ''}${unit}${rest ? (rest / 3600).toFixed(2) : ''}`
+    return delta.replace(/^[ ,]+|[ ,]+$/g, '')
+  }
   const h = Math.floor(rest / 3600)
   const m = Math.floor((rest % 3600) / 60)
   const s = rest % 60
@@ -73,15 +56,23 @@ const STARTED = new RegExp(String.raw`^\s*[^\x08]*?\s*@started(\(${DATE_CHARS}*\
 const TOGGLE = new RegExp(String.raw`@toggle(\(${DATE_CHARS}*\))`, 'gu')
 
 /** ` @lasted(...)` / ` @wasted(...)` from @started and @toggle tags, or '' (PlainTasksCalculateTimeForTask). */
-export function timeTag(line: string, now: string, tag: 'lasted' | 'wasted'): string {
+export function timeTag(
+  line: string,
+  now: string,
+  tag: 'lasted' | 'wasted',
+  o: Options = DEFAULT_OPTIONS
+): string {
   const started = STARTED.exec(line)
   if (!started) return ''
-  const times = [started[1], ...[...line.matchAll(TOGGLE)].map((t) => t[1]), now].map(parseDate)
+  const times = [started[1], ...[...line.matchAll(TOGGLE)].map((t) => t[1]), now].map((t) =>
+    parseDate(t, o)
+  )
   if (times.some((t) => t === null)) return ''
   let sum = 0
   for (let i = 0; i + 1 < times.length; i += 2) sum += times[i + 1]!.getTime() - times[i]!.getTime()
-  const delta = formatDelta(sum)
-  return ` @${tag}(${delta ? delta.replace(/[, ]+$/, '') : 'a bit'})`
+  const delta = formatDelta(sum, o.decimalMinutes)
+  const none = o.dateFormat.includes('%H') ? 'a bit' : 'less than day'
+  return ` @${tag}(${delta ? delta.replace(/[, ]+$/, '') : none})`
 }
 
 // ---- helpers ------------------------------------------------------------------------------------
@@ -112,8 +103,8 @@ const clampSel = (lines: string[], sels: Sel[]): Sel[] =>
 // ---- new task (PlainTasksNewCommand) ------------------------------------------------------------
 
 /** Cmd+Enter / Cmd+I. */
-export function newTask(lines: string[], sels: Sel[]): Result {
-  const { openBullet, beforeBullet, bulletSpace } = SETTINGS
+export function newTask(lines: string[], sels: Sel[], o: Options = DEFAULT_OPTIONS): Result {
+  const { openBullet, beforeBullet, bulletSpace } = o
   const out = [...lines]
   // Per original line: the new lines replacing it, and which of them gets the cursor.
   const repl = new Map<number, { lines: string[]; cursorAt: number }>()
@@ -167,9 +158,9 @@ const BULLET = /^(\s*)(\[[\sx-]\]|\S)([ \t]?)(.*)$/su
  * plain line (bullet removed, indent, text and tags kept), so Cmd+Enter toggles a line between
  * task and text. When no selected line is a task it is upstream's new task (Cmd+I always is).
  */
-export function toggleTask(lines: string[], sels: Sel[]): Result {
+export function toggleTask(lines: string[], sels: Sel[], o: Options = DEFAULT_OPTIONS): Result {
   const tasks = selectedLines(sels).filter((i) => isTask(kindOf(lines[i])))
-  if (tasks.length === 0) return newTask(lines, sels)
+  if (tasks.length === 0) return newTask(lines, sels, o)
   const out = [...lines]
   const cut = new Map<number, { at: number; len: number }>()
   for (const i of tasks) {
@@ -187,9 +178,14 @@ export function toggleTask(lines: string[], sels: Sel[]): Result {
 }
 
 /** Cmd+Shift+Enter: a new task with ` @created(date)`, the cursor left before the tag. */
-export function newTaskWithDate(lines: string[], sels: Sel[], now: Date): Result {
-  const r = newTask(lines, sels)
-  const suffix = ' @created' + formatDate(now)
+export function newTaskWithDate(
+  lines: string[],
+  sels: Sel[],
+  now: Date,
+  o: Options = DEFAULT_OPTIONS
+): Result {
+  const r = newTask(lines, sels, o)
+  const suffix = ' @created' + formatDate(now, o)
   const out = [...r.lines]
   const selection = r.selection.map((s) => {
     const { line, ch } = s.head
@@ -220,35 +216,40 @@ const RCM =
   /^(\s*)(\[-\]|.)(\s*[^\x08]*?(?:[^@]|(?<!\s)@|@(?=\s))*?\s*)(?=((?:\s@cancelled|@project|@[wl]asted|$).*)|(?:[ \t](\([^()]*\))\s*([^@]*|(?:@project|@[wl]asted).*))?$)/su
 
 /** check_parentheses: drop a trailing group that is a date, keep any other. */
-const keepParentheses = (group: string | undefined) =>
-  group && !parseDate(group.trim()) ? group : ''
+const keepParentheses = (group: string | undefined, o: Options) =>
+  group && !parseDate(group.trim(), o) ? group : ''
 
 /** ` @done (date)`, as format_line_end builds it. */
-const lineEnd = (tag: string, date: string) =>
-  ` ${tag}${SETTINGS.beforeDate}${date}`.replace(/  /g, ' ').trimEnd()
+const lineEnd = (tag: string, date: string, o: Options) =>
+  ` ${tag}${o.beforeDate}${date}`.replace(/  /g, ' ').trimEnd()
 
-function markLine(text: string, mode: 'done' | 'cancel', date: string): string | { message: string } | null {
+function markLine(
+  text: string,
+  mode: 'done' | 'cancel',
+  date: string,
+  o: Options
+): string | { message: string } | null {
   const kind = kindOf(text)
-  const tag = mode === 'done' ? '@done' : '@cancelled'
-  const bullet = mode === 'done' ? SETTINGS.doneBullet : SETTINGS.cancelledBullet
+  const tag = mode === 'done' ? o.doneTag : o.cancelledTag
+  const bullet = mode === 'done' ? o.doneBullet : o.cancelledBullet
   const timeKind = mode === 'done' ? 'lasted' : 'wasted'
   const dbl = text.endsWith('  ') ? '  ' : ''
-  const end = lineEnd(tag, date)
+  const end = lineEnd(tag, date, o)
 
   if (kind === 'pending') {
     const g = ROM.exec(text)!
     const base = g[1] + bullet + g[3].trimEnd() + end
-    return base + timeTag(text, date, timeKind) + dbl
+    return base + timeTag(text, date, timeKind, o) + dbl
   }
   if (kind === 'project') {
     // As upstream: the tag goes after the line as it is (trailing spaces kept), then the bullet.
     const indent = /^(\s*)/u.exec(text)![1]
-    return indent + bullet + ' ' + text.slice(indent.length) + end + timeTag(text, date, timeKind) + dbl
+    return indent + bullet + ' ' + text.slice(indent.length) + end + timeTag(text, date, timeKind, o) + dbl
   }
   if (mode === 'done' && kind === 'completed') {
     const g = RDM.exec(text)
     if (!g) return null
-    return (g[1] + SETTINGS.openBullet + g[3] + keepParentheses(g[5])).trimEnd() + dbl
+    return (g[1] + o.openBullet + g[3] + keepParentheses(g[5], o)).trimEnd() + dbl
   }
   if (mode === 'cancel' && kind === 'completed') {
     return { message: 'You cannot cancel what have been done, can you?' }
@@ -256,13 +257,13 @@ function markLine(text: string, mode: 'done' | 'cancel', date: string): string |
   if (mode === 'done' && kind === 'cancelled') {
     const g = RCM.exec(text)
     if (!g) return null
-    const base = (g[1] + bullet + g[3] + keepParentheses(g[5])).trimEnd() + end
-    return base + timeTag(text, date, timeKind) + dbl
+    const base = (g[1] + bullet + g[3] + keepParentheses(g[5], o)).trimEnd() + end
+    return base + timeTag(text, date, timeKind, o) + dbl
   }
   if (mode === 'cancel' && kind === 'cancelled') {
     const g = RCM.exec(text)
     if (!g) return null
-    return (g[1] + SETTINGS.openBullet + g[3] + keepParentheses(g[5])).trimEnd() + dbl
+    return (g[1] + o.openBullet + g[3] + keepParentheses(g[5], o)).trimEnd() + dbl
   }
   return null
 }
@@ -272,7 +273,7 @@ const TIME_TAG =
 
 /** ` @total(...)`: the @lasted, @wasted and @total times in the block under a project
  *  (PlainTasksCalculateTotalTimeForProject), or '' when there are none. */
-export function projectTotal(lines: string[], index: number): string {
+export function projectTotal(lines: string[], index: number, o: Options = DEFAULT_OPTIONS): string {
   const base = /^\s*/u.exec(lines[index])![0].length
   let seconds = 0
   for (let i = index + 1; i < lines.length; i++) {
@@ -287,32 +288,33 @@ export function projectTotal(lines: string[], index: number): string {
     }
   }
   if (!seconds) return ''
-  return ` @total(${formatDelta(seconds * 1000).replace(/[, ]+$/, '')})`
+  return ` @total(${formatDelta(seconds * 1000, o.decimalMinutes).replace(/[, ]+$/, '')})`
 }
 
-function toggle(lines: string[], sels: Sel[], now: Date, mode: 'done' | 'cancel'): Result {
+function toggle(lines: string[], sels: Sel[], now: Date, mode: 'done' | 'cancel', o: Options): Result {
   const out = [...lines]
-  const date = formatDate(now)
+  const date = formatDate(now, o)
   let message: string | undefined
   // Bottom up, as upstream, so a project's total sees tasks marked in the same command.
   for (const i of selectedLines(sels).reverse()) {
-    const r = markLine(lines[i], mode, date)
+    const r = markLine(lines[i], mode, date, o)
     if (r === null) continue
     if (typeof r !== 'string') {
       message = r.message
       continue
     }
     out[i] = r
-    if (kindOf(lines[i]) === 'project') out[i] += projectTotal(out, i)
+    if (kindOf(lines[i]) === 'project') out[i] += projectTotal(out, i, o)
   }
   return { lines: out, selection: clampSel(out, sels), message }
 }
 
 /** Cmd+D: pending or cancelled → done; done → pending. */
-export const toggleDone = (lines: string[], sels: Sel[], now: Date) => toggle(lines, sels, now, 'done')
+export const toggleDone = (lines: string[], sels: Sel[], now: Date, o: Options = DEFAULT_OPTIONS) =>
+  toggle(lines, sels, now, 'done', o)
 /** Ctrl+C: pending → cancelled; cancelled → pending; done is refused. */
-export const toggleCancelled = (lines: string[], sels: Sel[], now: Date) =>
-  toggle(lines, sels, now, 'cancel')
+export const toggleCancelled = (lines: string[], sels: Sel[], now: Date, o: Options = DEFAULT_OPTIONS) =>
+  toggle(lines, sels, now, 'cancel', o)
 
 // ---- archive (PlainTasksArchiveCommand + PlainTasksSortByDate) ---------------------------------
 
@@ -360,8 +362,8 @@ export function taskProject(lines: string[], index: number): string {
 }
 
 /** Cmd+Shift+A: move done and cancelled tasks, with their notes, under `Archive:`. */
-export function archive(lines: string[], sels: Sel[]): Result {
-  const { archiveName, beforeBullet } = SETTINGS
+export function archive(lines: string[], sels: Sel[], o: Options = DEFAULT_OPTIONS): Result {
+  const { archiveName, beforeBullet } = o
   const text = lines.join('\n')
   const archivePos = text.indexOf(archiveName)
   const hasArchive = archivePos > 0
@@ -389,9 +391,19 @@ export function archive(lines: string[], sels: Sel[]): Result {
     const kind = kindOf(t)
     if (kind === 'completed' || kind === 'cancelled') {
       const project = taskProject(lines, i)
-      moved.push(
-        beforeBullet + t.trim() + (project ? ` @project(${project})` : '') + (t.endsWith('  ') ? '  ' : '')
-      )
+      if (o.projectAfter) {
+        moved.push(
+          beforeBullet + t.trim() + (project ? ` @project(${project})` : '') + (t.endsWith('  ') ? '  ' : '')
+        )
+      } else {
+        // project_tag false: "✔ Parent / Sub: task" (upstream match_task groups: bullet, rest)
+        const m = /^\s*(\[[x-]\]|.)(\s+.*)$/su.exec(t)
+        moved.push(
+          m
+            ? beforeBullet + m[1] + (project ? `${o.bulletSpace}${project}:` : '') + m[2]
+            : beforeBullet + t.trim()
+        )
+      }
     } else {
       moved.push(beforeBullet + beforeBullet + t.trimStart())
     }
@@ -405,7 +417,7 @@ export function archive(lines: string[], sels: Sel[]): Result {
     insertAt = archiveLine + 1
   } else {
     // upstream appends '\n\n＿＿＿…\nArchive:\n' to the end of the file
-    out.push({ text: '', src: null }, { text: SETTINGS.archiveSeparator, src: null })
+    out.push({ text: '', src: null }, { text: o.archiveSeparator, src: null })
     out.push({ text: archiveName, src: null })
     // the trailing '\n' leaves an empty last line, which the moved tasks are inserted above
     out.push({ text: '', src: null })
@@ -413,7 +425,7 @@ export function archive(lines: string[], sels: Sel[]): Result {
   }
   out.splice(insertAt, 0, ...moved.map((t) => ({ text: t, src: null })))
   out = out.filter((l) => l.src === null || !picked.has(l.src))
-  out = sortArchive(out)
+  out = sortArchive(out, o)
 
   const newLines = out.map((l) => l.text)
   return { lines: newLines, selection: mapSelections(sels, out, newLines) }
@@ -422,11 +434,13 @@ export function archive(lines: string[], sels: Sel[]): Result {
 const HAVE_DATE = new RegExp(String.raw`^\s*.*?\s@(?:done|cancelled)\s*(\(${DATE_CHARS_NO_AT}*\)).*$`, 'su')
 
 /** PlainTasksSortByDate: dated archive entries (with their notes) newest first, right under `Archive:`. */
-function sortArchive(lines: Tracked[]): Tracked[] {
+function sortArchive(lines: Tracked[], o: Options): Tracked[] {
+  // Upstream sorts only when date_format reads year-month-day hour minute, so text order is date order.
+  if (!/%[Yy][-./ ]*%m[-./ ]*%d\s*%H.*%M/su.test(o.dateFormat)) return lines
   const text = lines.map((l) => l.text).join('\n')
-  const pos = text.indexOf(SETTINGS.archiveName)
+  const pos = text.indexOf(o.archiveName)
   if (pos < 0) return lines
-  const archiveEnd = pos + SETTINGS.archiveName.length
+  const archiveEnd = pos + o.archiveName.length
   let off = 0
   let archiveLine = -1
   const starts = lines.map((l) => {
@@ -451,8 +465,9 @@ function sortArchive(lines: Tracked[]): Tracked[] {
     entries.push({ key: m[1] + block.map((b) => b.text).join('\n'), block })
   }
   if (entries.length === 0) return lines
-  // Python's sort(reverse=True) is stable: equal keys keep their order.
-  entries.sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0))
+  // Python's sort(reverse=new_on_top) is stable: equal keys keep their order.
+  const dir = o.newestFirst ? -1 : 1
+  entries.sort((a, b) => (a.key < b.key ? -dir : a.key > b.key ? dir : 0))
   const kept = lines.filter((_, i) => !remove.has(i))
   const at = kept.indexOf(lines[archiveLine]) + 1
   kept.splice(at, 0, ...entries.flatMap((e) => e.block))
@@ -483,26 +498,34 @@ const roundHalfEven = (x: number) => {
   return Math.abs(x % 1) === 0.5 && r % 2 !== 0 ? r - 1 : r
 }
 
-export function stats(lines: string[], format: string = SETTINGS.statsFormat): string {
+export function stats(lines: string[], o: Options = DEFAULT_OPTIONS): string {
   let pend = 0
   let done = 0
   let canc = 0
   const dates: string[] = []
+  // stats_ignore_archive: count only tasks that start before the archive project's name.
+  const archivePos = o.statsIgnoreArchive ? lines.join('\n').indexOf(o.archiveName) : -1
+  const limit = archivePos > 0 ? archivePos : Infinity
+  let offset = 0
   for (const l of lines) {
     const kind = kindOf(l)
-    if (kind === 'pending') pend++
-    else if (kind === 'completed') done++
-    else if (kind === 'cancelled') canc++
+    if (offset < limit) {
+      if (kind === 'pending') pend++
+      else if (kind === 'completed') done++
+      else if (kind === 'cancelled') canc++
+    }
+    offset += l.length + 1
     const m = LAST_DONE.exec(l)
-    if (m) dates.push(parseDate(m[1].trim()) ? m[1] : '')
+    if (m) dates.push(parseDate(m[1].trim(), o) ? m[1] : '')
   }
   const all = pend + done + canc
   const percent = all ? ((done + canc) / all) * 100 : 0
   const factor = percent < 90 ? roundHalfEven(percent / 10) : Math.trunc(percent / 10)
-  const progress = factor ? SETTINGS.barFull.repeat(factor) + SETTINGS.barEmpty.repeat(10 - factor) : ''
+  const progress =
+    factor && o.statsShowProgress ? o.barFull.repeat(factor) + o.barEmpty.repeat(10 - factor) : ''
   dates.sort().reverse()
   const last = dates.length ? dates[0] : '(UNKNOWN)'
-  return format
+  return o.statsFormat
     .replaceAll('$o', String(pend))
     .replaceAll('$d', String(done))
     .replaceAll('$c', String(canc))
@@ -534,15 +557,19 @@ const NEEDS_DATE = new RegExp(String.raw`(@started|@toggle|@created)(?!\(${DATE_
  * ordinary Tab. Returns how many characters before the cursor to replace, the text, and where
  * the cursor lands within it.
  */
-export function tabAction(before: string, now: Date): { replace: number; insert: string; cursor: number } | null {
+export function tabAction(
+  before: string,
+  now: Date,
+  o: Options = DEFAULT_OPTIONS
+): { replace: number; insert: string; cursor: number } | null {
   if (NEEDS_DATE.test(before)) {
-    const date = formatDate(now)
+    const date = formatDate(now, o)
     return { replace: 0, insert: date, cursor: date.length }
   }
   const word = /(?:^|\s)(\S+)$/u.exec(before)
   if (word) {
     if (word[1] === '--' && /^\s*--$/u.test(before)) {
-      return { replace: 2, insert: SETTINGS.separatorSnippet, cursor: SETTINGS.separatorSnippet.length }
+      return { replace: 2, insert: o.separatorSnippet, cursor: o.separatorSnippet.length }
     }
     const c = COMPLETIONS[word[1]]
     if (c) {

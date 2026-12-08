@@ -51,6 +51,32 @@ stay), so ⌘ Enter toggles a line between task and text. On any other line it b
 PlainTasks. ⌘ I keeps PlainTasks' behaviour everywhere, so it is the key for "add a task after this
 one".
 
+## Settings
+
+Orca's Settings → Plugins → PlainTasks for Orca has PlainTasks' own settings. Changes apply at
+once to open todo tabs.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Colour scheme | PlainTasks (yellow) | PlainTasks' eight schemes: yellow, Dark, Gray, Eighties, Eighties Dark, Monokai, Solarized Light, Solarized Dark |
+| Open / done / cancelled bullet | `☐` `✔` `✘` | The bullets new and marked tasks get. Every PlainTasks bullet is still read as a task |
+| ⌘Enter toggles a line between task and text | on | Off: ⌘Enter adds a task after the current one, as in PlainTasks |
+| Stats bar format | `$n/$a done ($percent%) $progress Last task @done $last` | Also `$o` pending, `$d` done, `$c` cancelled |
+| Leave archived tasks out of the stats | off | Count only tasks above the archive |
+| Show the progress bar in the stats | on | The `■■□□` bar for `$progress` |
+| Archive project name | `Archive:` | The project ⌘⇧A moves tasks under |
+| Newest archived tasks on top | on | Off: oldest first |
+| Add @project(...) after archived tasks | on | Off: `✔ Project: task` |
+| Date format | `(%y-%m-%d %H:%M)` | Python strftime directives `%Y %y %m %d %H %I %M %S %p %b %B %a %A %j`. Keep the parentheses so `@lasted`, the archive sort and `$last` can read dates back. The archive is sorted only by a year-month-day format, as in PlainTasks |
+| Add @done and @cancelled tags | on | Off: only the date is added |
+| Show @lasted and @wasted as decimal hours | off | `2.50` instead of `2:30` |
+| TaskPaper compatible | off | `-` for every bullet, a tab before tasks, `@done(date)` with no space |
+
+![The eight colour schemes](docs/screenshots/colour-schemes.png)
+
+The schemes keep PlainTasks' colours exactly, including its quirks: links use the same dark blue
+in every scheme, which is hard to read on the dark ones.
+
 ## Install
 
 The plugin will be listed in the Orca plugin directory. Until then, load it from a clone:
@@ -79,8 +105,8 @@ Compared with PlainTasks in Sublime Text, version 0.1 does not have:
 - **Filter by tags** and **fold to due tasks**, the PlainTasks fold commands.
 - **`@due` features**: short-date expansion (`@due(+2w)`), past-due and due-soon highlighting,
   and sorting by due date and priority (`F5` / `F7`).
-- **Settings**: bullets, date format, stats format and the other PlainTasks themes are fixed to the
-  defaults.
+- **Settings** for features that are not here yet (due dates, past-due highlighting), and
+  Sublime's own editor settings (font, tab size, line numbers), which follow Orca instead.
 - Spell check, HTML export, and copying the stats to the clipboard.
 - **Exotic Unicode.** The grammar matches Sublime's except where JavaScript and Oniguruma disagree
   on what `\w` and whitespace are: a line starting with `Ⅳ`, `²` or `½` before a colon is not a
